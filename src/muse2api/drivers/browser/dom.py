@@ -52,10 +52,15 @@ CHAT_STATE = f"""(() => {{
   const last = bubbles.length ? (bubbles[bubbles.length - 1].innerText || '').trim() : '';
   const atts = [...document.querySelectorAll({q(ATTACHMENT)})].map(a => {{
     const v = a.querySelector('video'), i = a.querySelector('img');
-    const m = v || i;
+    const tid = a.getAttribute('data-testid') || '';
+    // A video card can contain just an image of the first frame.
+    const video = v || tid.endsWith('-video');
+    const m = video ? v : i;
+    const preview = !v && i && a.querySelector('[data-hatch-thread-media]');
     return {{
-      tid: a.getAttribute('data-testid') || '',
-      kind: v ? 'video' : (i ? 'image' : 'unknown'),
+      tid,
+      kind: video ? 'video' : (i ? 'image' : 'unknown'),
+      viewer: preview ? preview.dataset.hatchThreadMedia : '',
       src: m ? (m.currentSrc || m.src || '') : '',
       w: m ? (m.videoWidth || m.naturalWidth || 0) : 0,
       h: m ? (m.videoHeight || m.naturalHeight || 0) : 0,
@@ -66,6 +71,30 @@ CHAT_STATE = f"""(() => {{
             generating: !!document.querySelector({q(STOP_BUTTON)}),
             approval: !!document.querySelector({q(APPROVAL_CARD)}),
             attachments: atts, tail }};
+}})()"""
+
+
+def open_media(key: str) -> str:
+    """Open only the card selected from the new attachments."""
+    return f"""(() => {{
+  const card = document.querySelector('[data-hatch-thread-media="' + CSS.escape({q(key)}) + '"]');
+  if (!card) return false;
+  card.click();
+  return true;
+}})()"""
+
+
+def viewer_media(kind: str, preview: str) -> str:
+    """Ignore the chat thumbnail that remains underneath the original in the viewer."""
+    tag = "video" if kind == "video" else "img"
+    return f"""(() => {{
+  const media = document.querySelectorAll('[data-testid="media-edit-composer"] {tag}');
+  for (const m of media) {{
+    const src = m.currentSrc || m.src;
+    const w = m.videoWidth || m.naturalWidth, h = m.videoHeight || m.naturalHeight;
+    if (src && src !== {q(preview)} && w && h) return {{src, w, h}};
+  }}
+  return null;
 }})()"""
 
 

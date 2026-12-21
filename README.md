@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3478F6?logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/License-MIT-3478F6" alt="License">
-  <img src="https://img.shields.io/badge/version-1.7.2-3478F6" alt="Version">
+  <img src="https://img.shields.io/badge/version-1.7.3-3478F6" alt="Version">
   <img src="https://img.shields.io/badge/API-OpenAI%20Compatible-0F8B72" alt="OpenAI Compatible">
 </p>
 
@@ -301,6 +301,10 @@ MuseBridge is an open-source technical project intended for API integration, req
 ---
 
 ## 更新日志
+
+**v1.7.3**
+
+- 修复视频卡片只显示封面时任务一直等待的问题。生成接口会打开对应附件，从查看器下载视频或完整尺寸的图片。
 
 **v1.7.2（2026-10-25）**
 
