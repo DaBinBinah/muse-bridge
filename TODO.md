@@ -14,7 +14,7 @@ Priorities: **P0** must be done first · **P1** core feature · **P2** better ex
 |---|---|---|---|---|---|
 | A1 | Install dependencies, get tests and lint passing | P0 | `tests/` | | Done (local; CI blocked, see A6) |
 | A2 | Test the browser driver with real accounts | P0 | `drivers/browser/` | | Not started |
-| A3 | Verify how image/video generation is triggered | P0 | `drivers/browser/driver.py` | | Not started |
+| A3 | Verify how image/video generation is triggered | P0 | `drivers/browser/driver.py` | xiaoran7 | Partial ([#4](https://github.com/DaBinBinah/muse-bridge/issues/4), first-frame video pending) |
 | A4 | Verify session renewal | P0 | `upstream/muse.py` | | Not started |
 | A5 | Verify the Docker image builds and runs | P1 | `Dockerfile` | | Not started |
 | A6 | Enable GitHub Actions CI | P1 | `.github/workflows/ci.yml` | | Blocked (push rejected: token lacks `workflow` scope) |
