@@ -729,9 +729,15 @@ class BrowserDriver(MuseDriver):
                 denied, text_done_at = True, None
                 continue
             new_atts = st.get("attachments", [])[base_atts:]
-            fresh = [a for a in new_atts if a.get("src") and a.get("kind") == kind]
+            fresh = [a for a in new_atts
+                     if a.get("kind") == kind and (a.get("src") or a.get("viewer"))]
             if fresh:
-                return fresh[-1]
+                att = fresh[-1]
+                if not att.get("viewer"):
+                    return att
+                if not await tab.session.evaluate(dom.open_media(att["viewer"])):
+                    continue  # the card was re-rendered; read its new key
+                return await self._wait_viewer(tab, att, cancel)
             busy = bool(st.get("generating")) or any(kind in (a.get("tid") or "") for a in new_atts)
             elapsed = time.monotonic() - started
             if on_progress:
@@ -776,6 +782,18 @@ class BrowserDriver(MuseDriver):
         if busy:
             log.warning("%s still generating after %.0fs; giving up", kind, elapsed)
         raise UpstreamTimeout(f"{kind} generation timed out")
+
+    async def _wait_viewer(self, tab: _Tab, att: dict, cancel: asyncio.Event | None) -> dict:
+        probe = dom.viewer_media(att["kind"], att["src"])
+        deadline = time.monotonic() + self.settings.page_ready_timeout
+        while time.monotonic() < deadline:
+            if cancel and cancel.is_set():
+                raise asyncio.CancelledError
+            original = await tab.session.evaluate(probe)
+            if original:
+                return original
+            await asyncio.sleep(0.25)
+        raise UpstreamTimeout(f"{att['kind']} viewer did not load the original")
 
     _VIDEO_EXT = (".mp4", ".webm", ".mov", ".m4v")
     _IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")

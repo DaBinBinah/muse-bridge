@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+from unittest.mock import AsyncMock, call
 
 import pytest
 
@@ -22,6 +23,7 @@ class _FakeSession:
 @pytest.fixture
 def driver(tmp_path, monkeypatch) -> BrowserDriver:
     drv = BrowserDriver(Settings(_env_file=None, data_dir=tmp_path, account_max_concurrency=2))
+    drv._browser = _FakeSession()
     ids = itertools.count()
 
     async def fake_open(account: Account) -> _Tab:
@@ -164,6 +166,24 @@ def _media_tab(states):
 IMG = {"tid": "hatch-chat-attachment-presentation-1", "kind": "image", "src": "blob:x"}
 DONE = {"agentCount": 1, "lastText": "Done — the sheet passed QC.", "generating": False,
         "attachments": []}
+
+
+@pytest.mark.parametrize(("kind", "preview"), [("video", ""), ("image", "blob:thumb")])
+async def test_waits_for_original_in_new_attachment_viewer(driver, fast, kind, preview):
+    from muse2api.drivers.browser import dom
+
+    old = {**IMG, "viewer": "old"}
+    card = {"kind": kind, "src": preview, "viewer": "new"}
+    original = {"src": "blob:original", "w": 1280, "h": 720}
+    tab = _media_tab([])
+    state = {**DONE, "attachments": [old, card]}
+    tab.session.evaluate = AsyncMock(side_effect=[state, True, None, original])
+    result = await driver._wait_media(tab, {"attachments": [old]}, kind, 30, None, None)
+    assert result == original
+    probe = call(dom.viewer_media(kind, preview))
+    assert tab.session.evaluate.await_args_list == [
+        call(dom.CHAT_STATE), call(dom.open_media("new")), probe, probe,
+    ]
 
 
 async def test_text_only_reply_asks_for_the_file_once(driver, fast, monkeypatch):
