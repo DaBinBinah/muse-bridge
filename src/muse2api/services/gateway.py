@@ -9,7 +9,14 @@ from typing import TypeVar
 
 from ..accounts.model import Account
 from ..accounts.pool import AccountPool, Lease
-from ..drivers.base import ChatRequest, ImageRequest, MediaResult, MuseDriver, VideoRequest
+from ..drivers.base import (
+    ChatRequest,
+    ImageRequest,
+    MediaResult,
+    MuseDriver,
+    SpeechRequest,
+    VideoRequest,
+)
 from ..errors import UpstreamError
 from .request_log import note_account
 
@@ -78,3 +85,6 @@ class Gateway:
 
     async def generate_video(self, req: VideoRequest) -> MediaResult:
         return await self._run(lambda acc: self.driver.generate_video(acc, req))
+
+    async def generate_speech(self, req: SpeechRequest) -> MediaResult:
+        return await self._run(lambda acc: self.driver.generate_speech(acc, req))
