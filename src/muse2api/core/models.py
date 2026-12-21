@@ -7,7 +7,7 @@ from typing import Literal
 
 from ..errors import ModelNotFound
 
-ModelKind = Literal["chat", "image", "video"]
+ModelKind = Literal["chat", "image", "video", "audio"]
 
 
 @dataclass(frozen=True)
@@ -24,6 +24,7 @@ MODELS: dict[str, ModelSpec] = {
         ModelSpec("muse-chat", "chat", "Default muse.ai assistant"),
         ModelSpec("muse-image", "image", "Text-to-image / image editing"),
         ModelSpec("muse-video", "video", "Text-to-video / first-frame image-to-video"),
+        ModelSpec("muse-tts", "audio", "Single-voice narration or multi-speaker dialogue"),
     )
 }
 
@@ -45,6 +46,7 @@ DEFAULT_BY_KIND: dict[ModelKind, str] = {
     "chat": "muse-chat",
     "image": "muse-image",
     "video": "muse-video",
+    "audio": "muse-tts",
 }
 
 

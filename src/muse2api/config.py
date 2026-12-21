@@ -89,6 +89,7 @@ class Settings(BaseSettings):
     )
     image_timeout: float = 240.0
     video_timeout: float = 600.0
+    speech_timeout: float = 240.0
 
     # --- account pool ---
     pool_strategy: PoolStrategyName = "affinity"

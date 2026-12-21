@@ -12,6 +12,7 @@ import json
 INPUT = "textarea"
 AGENT_BUBBLE = 'div[class*="hatch-agent-bubble-bg"]'
 ATTACHMENT = '[data-testid^="hatch-chat-attachment-presentation-"]'
+AUDIO_CARD = '[data-testid="hatch-chat-attachment-presentation-audio"]'
 STOP_BUTTON = 'button[aria-label*="Stop" i]'
 # The agent asks before acting on the user's behalf (e.g. uploading the result to
 # muse.ai/files as a public link). Nobody answers it here, so it would block for minutes.
@@ -63,9 +64,31 @@ CHAT_STATE = f"""(() => {{
   }});
   const tail = document.body ? document.body.innerText.slice(-600) : '';
   return {{ agentCount: bubbles.length, lastText: last,
+            audioCount: document.querySelectorAll({q(AUDIO_CARD)}).length,
             generating: !!document.querySelector({q(STOP_BUTTON)}),
             approval: !!document.querySelector({q(APPROVAL_CARD)}),
             attachments: atts, tail }};
+}})()"""
+
+
+# Muse loads the file into a shared player only when the card starts playback.
+PLAY_SPEECH = f"""(async () => {{
+  const card = [...document.querySelectorAll({q(AUDIO_CARD)})].at(-1);
+  const play = card?.querySelector('button[aria-label="Play"]');
+  if (!play || play.disabled) return null;
+  const sources = new Set([...document.querySelectorAll('audio')].map(a => a.currentSrc || a.src));
+  play.click();
+  for (let n = 0; n < 150; n++) {{
+    await new Promise(resolve => setTimeout(resolve, 100));
+    for (const audio of document.querySelectorAll('audio')) {{
+      const src = audio.currentSrc || audio.src;
+      if (src.startsWith('blob:') && !sources.has(src)) {{
+        audio.pause();
+        return src;
+      }}
+    }}
+  }}
+  return '';
 }})()"""
 
 

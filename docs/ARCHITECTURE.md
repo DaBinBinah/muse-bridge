@@ -79,6 +79,7 @@ class MuseDriver(ABC):
     def chat_stream(self, account, ChatRequest) -> AsyncIterator[str]   # required
     async def generate_image(self, account, ImageRequest) -> list[MediaResult]
     async def generate_video(self, account, VideoRequest) -> MediaResult
+    async def generate_speech(self, account, SpeechRequest) -> MediaResult
     async def renew_session(self, account) -> SessionInfo
     async def quota(self, account) -> dict
 ```
@@ -88,6 +89,8 @@ class MuseDriver(ABC):
 - Drivers are not responsible for retries, persistence or building URLs.
 
 ## Browser driver notes
+
+- Speech uses Muse's single-voice and script tools via chat. The driver starts playback on the new audio card to obtain the shared player's blob, then downloads the MP3 in the same browser context. The [musectl project](https://github.com/ffroliva/musectl) documents these voice controls and playback behavior. The API can return bytes directly or save a media link through the existing task manager.
 
 - One Chromium process. Each account gets its own isolated browser context via `Target.createBrowserContext` (up to `MUSE2API_ACCOUNT_MAX_CONCURRENCY` tabs, one window per tab — Chromium throttles background tabs of a shared window), so switching accounts never requires clearing cookies.
 - Follow-up chat from the same owner stays on that conversation and only the new user text is sent. The thread URL is stored on the account, so a later request reopens that muse chat instead of `/thread/new`. A different history or a different `user` opens a fresh page. The default pool strategy is `affinity`.
