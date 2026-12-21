@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3478F6?logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/License-MIT-3478F6" alt="License">
-  <img src="https://img.shields.io/badge/version-1.8.1-3478F6" alt="Version">
+  <img src="https://img.shields.io/badge/version-1.8.2-3478F6" alt="Version">
   <img src="https://img.shields.io/badge/API-OpenAI%20Compatible-0F8B72" alt="OpenAI Compatible">
 </p>
 
@@ -189,7 +189,9 @@ MuseBridge 是一个开源技术项目，主要用于 API 接入、请求转发�
 
 ### 中文配音
 
-管理员打开 `/dashboard#voices` 试听并收藏系统声线。收藏按名称绑定固定 ID，保存在服务端 `data/voices.json`。同一实例的调用者可用 `"voice":"@小满"` 或 `"speakers":{"甲":"@小满","乙":"@江舟"}` 引用。名称不存在时请求会报错。音色选择由 Muse 执行，语气和停顿会随台词变化。
+管理员打开 `/dashboard#voices`，从音色库选择声线或输入 Muse 系统声线 ID，填写文案后点「生成试听」。试听会消耗 Muse 额度。点「收藏」取名后，可从「我的收藏」复制调用名。
+
+收藏按名称绑定固定 ID，保存在服务端 `data/voices.json`。同一实例的调用者可用 `"voice":"@小满"` 或 `"speakers":{"甲":"@小满","乙":"@江舟"}` 引用。取消收藏后，引用该名称的请求会报错。音色选择由 Muse 执行，语气和停顿会随台词变化。
 
 `POST /v1/audio/speech` 使用与图片接口相同的 Bearer 密钥，默认直接返回 MP3。单人可使用 `{"model":"muse-tts","input":"早上好。","voice":"Calming Shawl","language":"zh"}`。
 
@@ -327,6 +329,10 @@ MuseBridge is an open-source technical project intended for API integration, req
 ---
 
 ## 更新日志
+
+**v1.8.2**
+
+- 声线页支持切换音色库和我的收藏、复制调用名及键盘选音。切换声线或编辑文案时清除上一次试听，避免播放过期结果。
 
 **v1.8.1**
 
