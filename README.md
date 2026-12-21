@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3478F6?logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/License-MIT-3478F6" alt="License">
-  <img src="https://img.shields.io/badge/version-1.8.0-3478F6" alt="Version">
+  <img src="https://img.shields.io/badge/version-1.8.1-3478F6" alt="Version">
   <img src="https://img.shields.io/badge/API-OpenAI%20Compatible-0F8B72" alt="OpenAI Compatible">
 </p>
 
@@ -189,6 +189,8 @@ MuseBridge 是一个开源技术项目，主要用于 API 接入、请求转发�
 
 ### 中文配音
 
+管理员打开 `/dashboard#voices` 试听并收藏系统声线。收藏按名称绑定固定 ID，保存在服务端 `data/voices.json`。同一实例的调用者可用 `"voice":"@小满"` 或 `"speakers":{"甲":"@小满","乙":"@江舟"}` 引用。名称不存在时请求会报错。音色选择由 Muse 执行，语气和停顿会随台词变化。
+
 `POST /v1/audio/speech` 使用与图片接口相同的 Bearer 密钥，默认直接返回 MP3。单人可使用 `{"model":"muse-tts","input":"早上好。","voice":"Calming Shawl","language":"zh"}`。
 
 多人将每句写在单独一行，用半角或全角冒号分隔角色和台词。角色名与 `speakers` 中的键一一对应。
@@ -325,6 +327,10 @@ MuseBridge is an open-source technical project intended for API integration, req
 ---
 
 ## 更新日志
+
+**v1.8.1**
+
+- 控制台增加声线试听与收藏，单人和多人配音都能用 `@昵称` 引用收藏的系统声线。
 
 **v1.8.0**
 

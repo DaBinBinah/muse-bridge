@@ -9,6 +9,7 @@ from ...services.container import Services
 from ...services.tasks import Task
 from ..deps import get_services, public_base, require_api_key
 from ..schemas import SpeechCreateRequest
+from .voices import resolve_voices
 
 router = APIRouter(tags=["audio"], dependencies=[Depends(require_api_key)])
 
@@ -25,7 +26,8 @@ async def generate_speech(body: SpeechCreateRequest, request: Request,
     request.state.model = body.model
     spec = resolve_model(body.model, "audio")
     request.state.model = spec.id
-    req = SpeechRequest(text=body.input, voice=body.voice, speakers=body.speakers or {},
+    voice, speakers = resolve_voices(svc.settings.data_dir, body.voice, body.speakers or {})
+    req = SpeechRequest(text=body.input, voice=voice, speakers=speakers,
                         language=body.language, speed=body.speed, timeout=svc.settings.speech_timeout)
     if not body.async_:
         result = await svc.gateway.generate_speech(req)

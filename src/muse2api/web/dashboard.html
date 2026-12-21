@@ -339,6 +339,16 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   table.resp tr.sep { background: var(--panel-2); }
 }
 .m-status { display: none; }
+#voice-form { display:grid; gap:14px; max-width:860px; }
+#voice-form .row { align-items:flex-end; }
+#voice-form .f { flex:1 1 205px; min-width:0; }
+#voice-form select { width:100%; padding:8px; }
+#voice-form input { width:100%; }
+#voice-form textarea { font:14px/1.65 var(--sans); }
+#voice-player { width:100%; height:40px; }
+#voice-saved .row { justify-content:space-between; }
+#voice-saved strong, #voice-saved .muted { overflow-wrap:anywhere; }
+#voice-saved .muted { font-size:12px; margin:4px 0 10px; }
 </style>
 </head>
 <body>
@@ -353,6 +363,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-voices" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
@@ -386,6 +397,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
       <div class="navlabel">管理</div>
       <a href="#overview" data-page="overview"><svg class="i"><use href="#i-overview"/></svg>总览</a>
       <a href="#accounts" data-page="accounts"><svg class="i"><use href="#i-accounts"/></svg>账号<span class="count" id="nav-accounts"></span></a>
+      <a href="#voices" data-page="voices"><svg class="i"><use href="#i-voices"/></svg>声线收藏</a>
       <a href="#keys" data-page="keys"><svg class="i"><use href="#i-keys"/></svg>API 密钥<span class="count" id="nav-keys"></span></a>
       <a href="#requests" data-page="requests"><svg class="i"><use href="#i-requests"/></svg>请求记录</a>
     </nav>
@@ -445,6 +457,30 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
         <div class="panel" style="margin-top: 10px;">
           <div class="cardhead">按状态码统计</div><div class="list" id="ov-status"></div>
         </div>
+      </section>
+
+      <section class="page" id="page-voices" hidden>
+        <div class="page-head"><h1>声线收藏</h1></div>
+        <form class="panel pad" id="voice-form">
+          <div class="row">
+            <label class="f">音色<select id="voice-select"></select></label>
+            <label class="f" id="voice-custom" hidden>系统声线 ID
+              <input type="text" id="voice-id" placeholder="avocado_v2:…" autocomplete="off">
+            </label>
+            <label class="f">收藏名<input type="text" id="voice-name" maxlength="32" placeholder="例如 小满" required></label>
+            <button class="btn primary big" type="submit">加入收藏</button>
+          </div>
+          <label class="f">中文试听稿
+            <textarea rows="2" id="voice-text" maxlength="4000">傍晚六点半，雨刚停。走过这座桥，就能看见江边的灯光。</textarea>
+          </label>
+          <div class="row">
+            <button type="button" class="btn" id="voice-preview">生成试听</button>
+            <span id="voice-hint" class="muted" role="status">每次生成会使用 Muse 额度</span>
+          </div>
+          <audio id="voice-player" controls hidden></audio>
+        </form>
+        <h2>我的收藏</h2>
+        <div class="cards" id="voice-saved"></div>
       </section>
 
       <!-- accounts -->
@@ -552,7 +588,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   const STORE = "muse2api.adminKey";
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const PAGES = {overview: "总览", accounts: "账号", keys: "API 密钥", requests: "请求记录"};
+  const PAGES = {overview: "总览", accounts: "账号", voices: "声线收藏", keys: "API 密钥", requests: "请求记录"};
   const state = {
     page: "overview", window: "24h", offset: 0, limit: 50,
     accounts: [], keys: [], builtin: [], capabilities: {}, timer: null, modalOpen: false,
@@ -1463,7 +1499,94 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   $("#req-next").addEventListener("click", () => { state.offset += state.limit; guarded(loadRequests); });
 
   // ---- routing: #page or #requests?key=..&account=.. ----
-  const loaders = {overview: loadOverview, accounts: loadAccountsPage, keys: loadKeys, requests: loadRequests};
+  const voiceSelect = $("#voice-select"), voicePlayer = $("#voice-player");
+  let voiceData;
+  function resetPreview() {
+    voicePlayer.pause();
+    voicePlayer.hidden = true;
+    $("#voice-hint").textContent = "每次生成会使用 Muse 额度";
+  }
+  $("#voice-id").addEventListener("input", resetPreview);
+  $("#voice-text").addEventListener("input", resetPreview);
+  function chooseVoice(id, name) {
+    const item = voiceData.catalog.find(v => v.voice === id);
+    voiceSelect.value = item ? id : "";
+    $("#voice-custom").hidden = !!item;
+    $("#voice-id").value = id;
+    $("#voice-name").value = name || item?.name || "";
+    if (id !== voicePlayer.dataset.voice) resetPreview();
+  }
+  async function loadVoices() {
+    const current = $("#voice-id").value;
+    voiceData = await api("/admin/voices");
+    const {catalog, favorites} = voiceData;
+    voiceSelect.innerHTML = catalog.map(v =>
+      `<option value="${esc(v.voice)}">${esc(v.name)} · ${esc(v.alias)}</option>`).join("") +
+      '<option value="">输入其他系统声线 ID</option>';
+    chooseVoice(current || catalog[0].voice, $("#voice-name").value);
+    $("#voice-saved").innerHTML = Object.entries(favorites).map(([name, id]) => {
+      const label = catalog.find(v => v.voice === id)?.alias || id;
+      return `<div class="panel pad" data-voice="${esc(name)}">
+        <strong>@${esc(name)}</strong><div class="muted">${esc(label)}</div>
+        <div class="row"><button class="btn sm" data-use>选用</button>
+        <button class="btn sm ghost" data-remove>取消收藏</button></div></div>`;
+    }).join("") || '<div class="muted">收藏后可在配音中使用 @收藏名</div>';
+  }
+  voiceSelect.addEventListener("change", () => chooseVoice(voiceSelect.value));
+  $("#voice-form").addEventListener("submit", e => {
+    e.preventDefault();
+    guarded(async () => {
+      const name = $("#voice-name").value.trim(), voice = $("#voice-id").value.trim();
+      await api("/admin/voices", {method: "POST", body: {name, voice}});
+      await loadVoices();
+      toast("已收藏 @" + name);
+    });
+  });
+  $("#voice-saved").addEventListener("click", e => guarded(async () => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    const name = button.closest("[data-voice]").dataset.voice;
+    if (button.hasAttribute("data-use")) {
+      chooseVoice(voiceData.favorites[name], name);
+      $("#voice-text").focus();
+    } else if (await confirmBox("取消收藏", `使用 @${esc(name)} 的配音请求将无法找到此声线。`, "取消收藏")) {
+      await api("/admin/voices/" + encodeURIComponent(name), {method: "DELETE"});
+      await loadVoices();
+    }
+  }));
+  $("#voice-preview").addEventListener("click", () => guarded(async () => {
+    const voice = $("#voice-id").value.trim(), input = $("#voice-text").value.trim();
+    if (!/^avocado_v2:[A-Za-z0-9_-]{1,115}$/.test(voice)) return toast("请填写有效的系统声线 ID");
+    if (!input) return toast("请填写试听稿");
+    const button = $("#voice-preview"), hint = $("#voice-hint");
+    button.disabled = true;
+    voicePlayer.pause();
+    voicePlayer.hidden = true;
+    hint.textContent = "正在合成…";
+    try {
+      const {id} = await api("/v1/audio/speech", {method: "POST",
+        body: {input, voice, language: "zh", async: true}});
+      for (let n = 0; n < 180; n++) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        if (!getKey()) return;
+        const task = await api("/v1/audio/speech/" + encodeURIComponent(id));
+        if (!getKey() || voice !== $("#voice-id").value.trim() || input !== $("#voice-text").value.trim()) return;
+        if (task.status === "succeeded") {
+          voicePlayer.dataset.voice = voice;
+          voicePlayer.src = task.result.url;
+          voicePlayer.hidden = false;
+          hint.textContent = "已生成 · 点击播放";
+          return;
+        }
+        if (task.error || task.status === "cancelled") throw new Error(task.error?.message || "已取消");
+      }
+      throw new Error("等待超时，请查看请求记录");
+    } finally {
+      button.disabled = false;
+      if (voicePlayer.hidden) hint.textContent = "每次生成会使用 Muse 额度";
+    }
+  }));
+  const loaders = {overview: loadOverview, accounts: loadAccountsPage, voices: loadVoices, keys: loadKeys, requests: loadRequests};
 
   // ---- client guide: dynamic origin + copyable snippets ----
   (function fillClientGuide() {
@@ -1514,6 +1637,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     let {page, params} = parseHash();
     if (!page) page = store.get("muse2api.page") || "overview";
     if (!loaders[page]) page = "overview";
+    if (page !== "voices") voicePlayer.pause();
     state.page = page;
     if (page === "requests" && (params.has("key") || params.has("account"))) {
       state.pendingKey = params.get("key") || "";
@@ -1580,7 +1704,12 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     // Keep the sidebar health indicator fresh on pages that do not fetch status.
     if ((p === "requests" || p === "keys") && n % 3 === 0) guarded(loadAccounts);
   }
-  function stop() { clearInterval(state.timer); state.timer = null; }
+  function stop() {
+    clearInterval(state.timer);
+    state.timer = null;
+    resetPreview();
+    voicePlayer.removeAttribute("src");
+  }
   async function start() {
     stop();
     $("#login").hidden = true;

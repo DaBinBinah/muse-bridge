@@ -60,6 +60,11 @@ class VideoCreateRequest(_Lenient):
     input_reference: str | None = None
 
 
+class VoiceFavorite(BaseModel):
+    name: str = Field(pattern=r"^[\w-]{1,32}$")
+    voice: str = Field(pattern=r"^avocado_v2:[a-zA-Z0-9_-]{1,115}$")
+
+
 class SpeechCreateRequest(_Lenient):
     input: str = Field(min_length=1, max_length=4000)
     model: str | None = None
@@ -95,7 +100,7 @@ class SpeechCreateRequest(_Lenient):
                 raise ValueError("each declared speaker needs a turn")
             self.input = "\n".join(lines)
         voices = self.speakers.values() if self.speakers else [self.voice]
-        if any(v is not None and (not re.fullmatch(r"\w[\w .':-]{0,127}", v) or " --" in v)
+        if any(v is not None and (not re.fullmatch(r"@[\w-]{1,32}|\w[\w .':-]{0,127}", v) or " --" in v)
                for v in voices):
             raise ValueError("invalid voice name")
         return self
