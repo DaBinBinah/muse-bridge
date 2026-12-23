@@ -62,34 +62,82 @@ CHAT_STATE = f"""(() => {{
       h: m ? (m.videoHeight || m.naturalHeight || 0) : 0,
     }};
   }});
+  const audioCards = [...document.querySelectorAll({q(AUDIO_CARD)})];
+  const lastAudio = audioCards.length ? audioCards[audioCards.length - 1] : null;
+  const lastAudioSig = (() => {{
+    if (!lastAudio) return '';
+    const attrs = [...lastAudio.attributes]
+      .filter(a => a.name !== 'data-testid' && a.name !== 'class' && a.name !== 'style')
+      .map(a => `${{a.name}}=${{a.value}}`)
+      .sort()
+      .join('|');
+    const text = (lastAudio.innerText || lastAudio.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 200);
+    const refs = [...lastAudio.querySelectorAll('audio,source,a,[title]')]
+      .map(n => n.currentSrc || n.src || n.getAttribute('href') || n.getAttribute('title') || '')
+      .filter(Boolean)
+      .join(',');
+    return [attrs, text, refs].join('\\x1f');
+  }})();
+  const audioSources = [...new Set(
+    [...document.querySelectorAll('audio')].map(a => a.currentSrc || a.src || '').filter(Boolean)
+  )];
   const tail = document.body ? document.body.innerText.slice(-600) : '';
   return {{ agentCount: bubbles.length, lastText: last,
-            audioCount: document.querySelectorAll({q(AUDIO_CARD)}).length,
+            audioCount: audioCards.length, lastAudioSig, audioSources,
             generating: !!document.querySelector({q(STOP_BUTTON)}),
             approval: !!document.querySelector({q(APPROVAL_CARD)}),
             attachments: atts, tail }};
 }})()"""
 
 
-# Muse loads the file into a shared player only when the card starts playback.
-PLAY_SPEECH = f"""(async () => {{
-  const card = [...document.querySelectorAll({q(AUDIO_CARD)})].at(-1);
-  const play = card?.querySelector('button[aria-label="Play"]');
-  if (!play || play.disabled) return null;
-  const sources = new Set([...document.querySelectorAll('audio')].map(a => a.currentSrc || a.src));
-  play.click();
-  for (let n = 0; n < 150; n++) {{
-    await new Promise(resolve => setTimeout(resolve, 100));
+# Muse loads the file into a shared player when the card starts playback, or may
+# preload / auto-play it before we click. Diff against pre-send audioSources.
+def play_speech(base_sources: list[str] | None = None) -> str:
+    """Return a script that extracts the newly generated speech blob: URL."""
+    base_json = json.dumps(list(base_sources or []))
+    return f"""(async () => {{
+  const baseSources = new Set({base_json});
+  const findNewBlob = () => {{
     for (const audio of document.querySelectorAll('audio')) {{
-      const src = audio.currentSrc || audio.src;
-      if (src.startsWith('blob:') && !sources.has(src)) {{
+      const src = audio.currentSrc || audio.src || '';
+      if (src.startsWith('blob:') && !baseSources.has(src)) {{
         audio.pause();
         return src;
+      }}
+    }}
+    return '';
+  }};
+  const immediate = findNewBlob();
+  if (immediate) return immediate;
+  const card = [...document.querySelectorAll({q(AUDIO_CARD)})].at(-1);
+  const play = card?.querySelector('button[aria-label="Play"]');
+  const pause = card?.querySelector('button[aria-label="Pause"]');
+  if (!pause && (!play || play.disabled)) return null;
+  const prevTimes = new Map(
+    [...document.querySelectorAll('audio')].map(a => [a, a.currentTime || 0])
+  );
+  if (!pause && play) play.click();
+  for (let n = 0; n < 150; n++) {{
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const fresh = findNewBlob();
+    if (fresh) return fresh;
+    if (n >= 3) {{
+      for (const audio of document.querySelectorAll('audio')) {{
+        const src = audio.currentSrc || audio.src || '';
+        if (!src.startsWith('blob:')) continue;
+        const prev = prevTimes.get(audio) ?? 0;
+        if (!audio.paused || (audio.currentTime || 0) !== prev) {{
+          audio.pause();
+          return src;
+        }}
       }}
     }}
   }}
   return '';
 }})()"""
+
+
+PLAY_SPEECH = play_speech()
 
 
 # Click "Deny" on every pending approval card; the agent then carries on without

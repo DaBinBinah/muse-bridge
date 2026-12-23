@@ -715,6 +715,10 @@ class BrowserDriver(MuseDriver):
                           on_progress, cancel: asyncio.Event | None) -> dict:
         base_atts = len(base.get("attachments", []))
         base_count = base.get("agentCount", 0)
+        base_audio_count = base.get("audioCount", 0)
+        base_audio_sig = base.get("lastAudioSig") or ""
+        base_audio_sources = list(base.get("audioSources") or [])
+        base_audio_set = set(base_audio_sources)
         grace = self._MEDIA_GRACE.get(kind, 8.0)
         started = time.monotonic()
         text_done_at: float | None = None
@@ -731,13 +735,30 @@ class BrowserDriver(MuseDriver):
                 await self._deny_approvals(tab)
                 denied, text_done_at = True, None
                 continue
-            if kind == "audio" and st.get("audioCount", 0) > base.get("audioCount", 0):
-                src = await tab.session.evaluate(dom.PLAY_SPEECH, await_promise=True)
-                if src is None:
-                    continue  # card is present but the play button is still loading
-                if not src:
-                    raise UpstreamTimeout("speech player did not load the audio")
-                return {"src": src, "kind": kind}
+            if kind == "audio":
+                cur_sources = st.get("audioSources") or []
+                has_new_blob = any(
+                    isinstance(s, str) and s.startswith("blob:") and s not in base_audio_set
+                    for s in cur_sources
+                )
+                has_new_card = (
+                    st.get("audioCount", 0) > base_audio_count
+                    or (
+                        st.get("audioCount", 0) > 0
+                        and bool(st.get("lastAudioSig"))
+                        and st.get("lastAudioSig") != base_audio_sig
+                    )
+                )
+                if has_new_blob or (has_new_card and not st.get("generating")):
+                    src = await tab.session.evaluate(
+                        dom.play_speech(base_audio_sources), await_promise=True
+                    )
+                    if src is None:
+                        busy = True
+                        continue  # card is present but the play button is still loading
+                    if not src:
+                        raise UpstreamTimeout("speech player did not load the audio")
+                    return {"src": src, "kind": kind}
             new_atts = st.get("attachments", [])[base_atts:]
             fresh = [a for a in new_atts if a.get("src") and a.get("kind") == kind]
             if fresh:

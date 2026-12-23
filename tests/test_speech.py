@@ -6,6 +6,7 @@ import pytest
 from muse2api.drivers.base import SpeechRequest
 from muse2api.drivers.browser import dom
 from muse2api.drivers.browser.driver import BrowserDriver, _Tab
+from muse2api.errors import UpstreamTimeout
 
 PATH = "/v1/audio/speech"
 
@@ -56,6 +57,72 @@ async def test_speech_waits_for_a_new_card(settings, monkeypatch):
     att = await driver._wait_media(tab, {"audioCount": 1}, "audio", 30, None, None)
     assert att["src"] == "blob:audio"
     session.evaluate.assert_called_with(dom.PLAY_SPEECH, await_promise=True)
+
+
+async def test_speech_preloaded_blob_in_shared_player(settings, monkeypatch):
+    driver = BrowserDriver(settings)
+    session = AsyncMock()
+    base = {"audioCount": 1, "lastAudioSig": "clip-1", "audioSources": ["blob:old"]}
+    session.evaluate.side_effect = [
+        {"audioCount": 1, "lastAudioSig": "clip-1", "audioSources": ["blob:old"], "generating": True},
+        {"audioCount": 1, "lastAudioSig": "clip-1", "audioSources": ["blob:new"], "generating": True},
+        "blob:new",
+    ]
+    tab = _Tab("a", "ctx", "t", session)
+    monkeypatch.setattr("asyncio.sleep", AsyncMock())
+    att = await driver._wait_media(tab, base, "audio", 30, None, None)
+    assert att == {"src": "blob:new", "kind": "audio"}
+    session.evaluate.assert_called_with(dom.play_speech(["blob:old"]), await_promise=True)
+
+
+async def test_speech_card_already_playing_pause_label(settings, monkeypatch):
+    driver = BrowserDriver(settings)
+    session = AsyncMock()
+    base = {"audioCount": 1, "lastAudioSig": "clip-1", "audioSources": ["blob:old"]}
+    session.evaluate.side_effect = [
+        {"audioCount": 2, "lastAudioSig": "clip-2", "audioSources": ["blob:new"], "generating": False},
+        "blob:new",
+    ]
+    tab = _Tab("a", "ctx", "t", session)
+    monkeypatch.setattr("asyncio.sleep", AsyncMock())
+    att = await driver._wait_media(tab, base, "audio", 30, None, None)
+    assert att == {"src": "blob:new", "kind": "audio"}
+    script = dom.play_speech(["blob:old"])
+    assert 'button[aria-label="Pause"]' in script
+    assert '"blob:old"' in script
+    session.evaluate.assert_called_with(script, await_promise=True)
+
+
+async def test_speech_card_replaced_inplace_same_count(settings, monkeypatch):
+    driver = BrowserDriver(settings)
+    session = AsyncMock()
+    base = {"audioCount": 1, "lastAudioSig": "clip-1", "audioSources": ["blob:old"]}
+    session.evaluate.side_effect = [
+        {"audioCount": 1, "lastAudioSig": "clip-2", "audioSources": ["blob:old"], "generating": True},
+        {"audioCount": 1, "lastAudioSig": "clip-2", "audioSources": ["blob:old"], "generating": False},
+        "blob:new",
+    ]
+    tab = _Tab("a", "ctx", "t", session)
+    monkeypatch.setattr("asyncio.sleep", AsyncMock())
+    att = await driver._wait_media(tab, base, "audio", 30, None, None)
+    assert att == {"src": "blob:new", "kind": "audio"}
+    assert session.evaluate.await_count == 3
+    session.evaluate.assert_called_with(dom.play_speech(["blob:old"]), await_promise=True)
+
+
+async def test_speech_ignores_unchanged_old_card(settings, monkeypatch):
+    driver = BrowserDriver(settings)
+    session = AsyncMock()
+    base = {"audioCount": 1, "lastAudioSig": "clip-1", "audioSources": ["blob:old"]}
+    session.evaluate.return_value = {
+        "audioCount": 1, "lastAudioSig": "clip-1", "audioSources": ["blob:old"], "generating": False,
+    }
+    tab = _Tab("a", "ctx", "t", session)
+    monkeypatch.setattr("asyncio.sleep", AsyncMock())
+    with pytest.raises(UpstreamTimeout):
+        await driver._wait_media(tab, base, "audio", 0.02, None, None)
+    assert session.evaluate.await_count >= 1
+    assert all(call.args[0] == dom.CHAT_STATE for call in session.evaluate.await_args_list)
 
 
 async def test_script_uses_named_voices(settings, monkeypatch):
