@@ -5,6 +5,7 @@ from .base import (
     MediaResult,
     MuseDriver,
     SessionInfo,
+    SpeechRequest,
     VideoRequest,
 )
 from .registry import create_driver
@@ -16,6 +17,7 @@ __all__ = [
     "MediaResult",
     "MuseDriver",
     "SessionInfo",
+    "SpeechRequest",
     "VideoRequest",
     "create_driver",
 ]

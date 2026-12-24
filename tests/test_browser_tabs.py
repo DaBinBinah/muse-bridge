@@ -22,6 +22,7 @@ class _FakeSession:
 @pytest.fixture
 def driver(tmp_path, monkeypatch) -> BrowserDriver:
     drv = BrowserDriver(Settings(_env_file=None, data_dir=tmp_path, account_max_concurrency=2))
+    drv._browser = _FakeSession()
     ids = itertools.count()
 
     async def fake_open(account: Account) -> _Tab:

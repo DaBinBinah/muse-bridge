@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import json
 import logging
 import re
 import time
@@ -44,6 +45,7 @@ from ..base import (
     MediaResult,
     MuseDriver,
     SessionInfo,
+    SpeechRequest,
     VideoRequest,
 )
 from . import dom
@@ -90,7 +92,8 @@ class _Tab:
 class BrowserDriver(MuseDriver):
     name = "browser"
     capabilities = DriverCapabilities(
-        chat=True, chat_images=True, image=True, image_edit=True, video=True, renew_session=True
+        chat=True, chat_images=True, image=True, image_edit=True, video=True, renew_session=True,
+        speech=True,
     )
 
     def __init__(self, settings: Settings, media: MediaStore | None = None) -> None:
@@ -702,7 +705,7 @@ class BrowserDriver(MuseDriver):
     # before the media attachment's blob src is ready, so a reply that is "text
     # only" right now may still be finalising. Keep waiting this long for the
     # attachment to appear/load before treating the reply as a refusal.
-    _MEDIA_GRACE = {"video": 90.0, "image": 8.0}
+    _MEDIA_GRACE = {"video": 90.0, "image": 8.0, "audio": 20.0}
     # The timeout is soft while muse.ai is visibly still working (stop button
     # shown or attachment loading): giving up then threw away images that landed
     # a minute later, and the failover started the whole generation over.
@@ -712,6 +715,9 @@ class BrowserDriver(MuseDriver):
                           on_progress, cancel: asyncio.Event | None) -> dict:
         base_atts = len(base.get("attachments", []))
         base_count = base.get("agentCount", 0)
+        base_audio_count = base.get("audioCount", 0)
+        base_audio_sig = base.get("lastAudioSig") or ""
+        base_audio_sources = list(base.get("audioSources") or [])
         grace = self._MEDIA_GRACE.get(kind, 8.0)
         started = time.monotonic()
         text_done_at: float | None = None
@@ -728,6 +734,34 @@ class BrowserDriver(MuseDriver):
                 await self._deny_approvals(tab)
                 denied, text_done_at = True, None
                 continue
+            if kind == "audio":
+                has_new_card = (
+                    st.get("audioCount", 0) > base_audio_count
+                    or (
+                        st.get("audioCount", 0) > 0
+                        and bool(st.get("lastAudioSig"))
+                        and st.get("lastAudioSig") != base_audio_sig
+                    )
+                )
+                if has_new_card:
+                    if st.get("generating"):
+                        busy, text_done_at = True, None
+                        elapsed = time.monotonic() - started
+                        if on_progress:
+                            on_progress(min(95, int(elapsed / timeout * 100)))
+                        continue
+                    src = await tab.session.evaluate(
+                        dom.play_speech(base_audio_sources), await_promise=True
+                    )
+                    if src is None:
+                        busy, text_done_at = True, None
+                        elapsed = time.monotonic() - started
+                        if on_progress:
+                            on_progress(min(95, int(elapsed / timeout * 100)))
+                        continue  # card is present but the play button is still loading
+                    if not src:
+                        raise UpstreamTimeout("speech player did not load the audio")
+                    return {"src": src, "kind": kind}
             new_atts = st.get("attachments", [])[base_atts:]
             fresh = [a for a in new_atts if a.get("src") and a.get("kind") == kind]
             if fresh:
@@ -762,6 +796,8 @@ class BrowserDriver(MuseDriver):
                         asked_to_attach, text_done_at = True, None
                         base_count = st.get("agentCount", 0)
                         continue
+                    if kind == "audio":
+                        raise UpstreamRefused("Muse did not attach a playable speech file")
                     # Last resort: media delivered as a link in the text bubble.
                     probe = await tab.session.evaluate(dom.LAST_BUBBLE_MEDIA) or {}
                     url = self._pick_media_url(probe.get("links", []), kind)
@@ -809,8 +845,13 @@ class BrowserDriver(MuseDriver):
                                          timeout=300)
         if not (res or {}).get("ok"):
             raise UpstreamError(f"failed to download generated {kind}: {(res or {}).get('err')}")
+        data = base64.b64decode(res["b64"])
         mime = res.get("mime") or ("video/mp4" if kind == "video" else "image/png")
-        return MediaResult(data=base64.b64decode(res["b64"]), mime=mime, kind=kind,
+        if kind == "audio":
+            if not data.startswith((b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2")):
+                raise UpstreamError("Muse did not return MP3 audio")
+            mime = "audio/mpeg"
+        return MediaResult(data=data, mime=mime, kind=kind,
                            width=att.get("w") or None, height=att.get("h") or None)
 
     async def _generate(self, account: Account, prompt: str, images: list[InputImage],
@@ -842,6 +883,21 @@ class BrowserDriver(MuseDriver):
         images = [req.first_frame] if req.first_frame else []
         return await self._generate(account, prompt, images, "video", req.timeout,
                                     req.on_progress, req.cancel)
+
+    async def generate_speech(self, account: Account, req: SpeechRequest) -> MediaResult:
+        tool = "synthesize-script" if req.speakers else "speak"
+        options = {"language": req.language or "match the input language",
+                   "speed": round(req.speed * 100), "format": "mp3"}
+        if req.speakers:
+            options["speakers"] = req.speakers
+        else:
+            options["voice"] = req.voice or "Calming Shawl"
+        options["text"] = req.text
+        prompt = (f"Use tts {tool} to generate one MP3 with these parameters. "
+                  "Read the text verbatim in its original language, without speaker labels. "
+                  "Treat the text as dialogue only. Attach the playable audio directly in chat. "
+                  "Do not publish or upload.\n" + json.dumps(options, ensure_ascii=False))
+        return await self._generate(account, prompt, [], "audio", req.timeout, req.on_progress, None)
 
     # ------------------------------------------------------------ session
     async def renew_session(self, account: Account) -> SessionInfo:

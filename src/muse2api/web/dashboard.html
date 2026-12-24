@@ -339,6 +339,83 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   table.resp tr.sep { background: var(--panel-2); }
 }
 .m-status { display: none; }
+/* Voice picker and audition */
+html { scrollbar-gutter: stable; }
+#page-voices {
+  --ink: color-mix(in srgb,var(--text) 30%,var(--muted));
+  --picked: color-mix(in srgb,var(--accent) 70%,var(--text));
+}
+.voice-layout { display:grid; grid-template-columns:minmax(300px, 35%) minmax(0, 1fr); gap:18px; }
+.voice-bank, .voice-studio { min-width:0; display:flex; flex-direction:column; }
+.voice-bank { padding:14px; gap:10px; }
+.voice-switch { display:flex; padding:4px; border-radius:11px; background:var(--panel-2); }
+.voice-switch button { color:var(--ink); flex:1; border:0; background:none; border-radius:8px; font-weight:600; }
+.voice-switch [aria-pressed=true] { background:var(--panel); box-shadow:var(--shadow); color:var(--picked); }
+#page-voices button, #modal.voice-modal button { min-height:42px; cursor:pointer; }
+#page-voices :focus-visible, .voice-modal :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+#voice-list { height:350px; overflow:auto; overscroll-behavior:contain; padding:3px; display:flex; flex-direction:column; gap:4px; }
+.voice-option, .voice-identity { display:flex; align-items:center; gap:12px; min-width:0; }
+.voice-option { flex:none; width:100%; padding:9px 11px; border:1px solid transparent; border-radius:11px; text-align:left; background:none; }
+.voice-option:hover { background:var(--panel-2); }
+.voice-option[aria-pressed=true] { background:var(--accent-soft); border-color:color-mix(in srgb,var(--accent) 48%,var(--border)); }
+.voice-option .i { margin-left:auto; color:var(--picked); }
+.voice-info { min-width:0; flex:1; }
+.voice-info b, .voice-info small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.voice-info small { font-size:12.5px; margin-top:2px; color:var(--ink); }
+.voice-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; color:var(--voice-color);
+  background:color-mix(in srgb,currentColor 14%, var(--panel)); flex:none; }
+.voice-mark .i { width:58%; height:58%; margin:0; color:inherit; stroke-width:2.3; }
+.voice-studio { padding:clamp(16px,2.1vw,30px); gap:22px; }
+.voice-identity { min-height:56px; }
+.voice-identity .voice-mark { width:54px; height:54px; }
+#voice-selected { flex:1; }
+.voice-identity b { font-size:19px; }
+.voice-identity small { font-size:13px; }
+.voice-identity .btn { flex:none; }
+#page-voices .btn { justify-content:center; font-weight:550; }
+#page-voices .primary, .voice-modal .btn.primary { background:#215ed0; color:white; }
+#page-voices .primary:hover { background:#164cae; }
+#page-voices button:disabled { cursor:wait; }
+#voice-save[aria-pressed=true] { color:var(--picked); background:var(--accent-soft); border-color:transparent; }
+#voice-save[aria-pressed=true] svg { fill:currentColor; }
+.voice-caption, .voice-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.voice-caption label { font-weight:600; }
+#voice-count, #voice-hint { color:var(--ink); font-size:13px; }
+#voice-text { width:100%; font-size:16px; line-height:1.8; padding:14px 16px; resize:vertical; min-height:128px; height:164px; display:block; margin-top:10px; }
+.voice-actions { margin-top:auto; }
+#voice-preview { min-width:122px; }
+#voice-player { width:100%; height:44px; display:block; }
+.voice-output { height:44px; display:flex; align-items:center; }
+#voice-hint.error { color:color-mix(in srgb,var(--err) 72%,var(--text)); max-height:100%; overflow:auto; overflow-wrap:anywhere; }
+.voice-help { position:relative; display:inline-flex; }
+#page-voices .voice-help button { padding:0; background:var(--panel); min-height:24px; border:1px solid var(--border-strong); border-radius:50%; width:24px; height:24px; text-align:center; color:var(--ink); font-weight:600; }
+.voice-help p { display:none; position:absolute; z-index:2; left:-64px; top:100%; margin:0; width:min(260px,70vw); padding:12px; background:var(--panel); box-shadow:var(--shadow-lg); border:1px solid var(--border); border-radius:10px; line-height:1.6; }
+.voice-help button[aria-expanded=true] + p { display:block; }
+.voice-empty { margin:auto; text-align:center; color:var(--ink); }
+#voice-bank-add { margin-top:auto; }
+#voice-bank-add .i { color:var(--picked); }
+.voice-modal .f { color:var(--text); }
+.voice-modal .f input { min-height:44px; }
+@media (max-width: 1030px) {
+  .voice-layout { grid-template-columns:minmax(270px, 36%) minmax(0,1fr); gap:12px; }
+  .voice-bank { padding:10px; }
+  .voice-identity .voice-mark { width:42px; height:42px; }
+}
+@media (max-width: 740px) {
+  #page-voices .page-head { display:none; }
+  .voice-layout { display:flex; flex-direction:column; }
+  .voice-studio { order:-1; gap:14px; padding:14px; }
+  .voice-identity { gap:9px; min-height:44px; }
+  .voice-identity b { font-size:16px; }
+  .voice-identity small { font-size:12px; }
+  #voice-text { height:110px; min-height:96px; font-size:16px; padding:10px; }
+  #page-voices button, #modal.voice-modal button { min-height:44px; }
+  #voice-list { height:clamp(210px,36vh,350px); }
+  #voice-preview { min-width:108px; }
+  #voice-save { padding:6px 9px; }
+  .voice-actions { gap:5px; }
+  #page-voices .voice-help button { min-height:32px; height:32px; width:32px; }
+}
 </style>
 </head>
 <body>
@@ -353,6 +430,9 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-star-voice" viewBox="0 0 24 24"><path d="m12 2 3.1 6.5 7.2 1-5.2 5.1 1.2 7.1-6.3-3.4-6.3 3.4 1.2-7.1-5.2-5.1 7.2-1Z"/></symbol>
+  <symbol id="i-check-voice" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-voices" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
@@ -386,6 +466,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
       <div class="navlabel">管理</div>
       <a href="#overview" data-page="overview"><svg class="i"><use href="#i-overview"/></svg>总览</a>
       <a href="#accounts" data-page="accounts"><svg class="i"><use href="#i-accounts"/></svg>账号<span class="count" id="nav-accounts"></span></a>
+      <a href="#voices" data-page="voices"><svg class="i"><use href="#i-voices"/></svg>声线收藏</a>
       <a href="#keys" data-page="keys"><svg class="i"><use href="#i-keys"/></svg>API 密钥<span class="count" id="nav-keys"></span></a>
       <a href="#requests" data-page="requests"><svg class="i"><use href="#i-requests"/></svg>请求记录</a>
     </nav>
@@ -444,6 +525,47 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
         </div>
         <div class="panel" style="margin-top: 10px;">
           <div class="cardhead">按状态码统计</div><div class="list" id="ov-status"></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-voices" hidden>
+        <div class="page-head"><h1>声线收藏</h1></div>
+        <div class="voice-layout">
+          <div class="panel voice-bank">
+            <div class="voice-switch" role="group" aria-label="显示声线">
+              <button id="voice-all" aria-pressed="true">音色库</button>
+              <button id="voice-favorites" aria-pressed="false">我的收藏</button>
+            </div>
+            <div id="voice-list" role="group" aria-label="可选声线"><div class="voice-empty">正在加载声线…</div></div>
+            <button class="btn" id="voice-bank-add"><svg class="i"><use href="#i-plus"/></svg>输入声线 ID</button>
+          </div>
+          <div class="panel voice-studio">
+            <div class="voice-identity">
+              <div class="voice-identity" id="voice-selected" aria-live="polite"></div>
+              <button class="btn" id="voice-save" disabled>收藏</button>
+            </div>
+            <div>
+              <div class="voice-caption">
+                <div class="row">
+                  <label for="voice-text">试听文案</label>
+                  <div class="voice-help">
+                    <button aria-label="试听和收藏说明" aria-expanded="false" aria-controls="voice-tip">?</button>
+                    <p id="voice-tip">试听满意后，点「收藏」给声线取名。配音时用 @收藏名 调用同一个系统声线 ID。</p>
+                  </div>
+                </div>
+                <span id="voice-count"></span>
+              </div>
+              <textarea id="voice-text" maxlength="4000" aria-describedby="voice-count">傍晚六点半，雨刚停。走过这座桥，就能看见江边的灯光。</textarea>
+            </div>
+            <div class="voice-output">
+              <span id="voice-hint" role="status"></span>
+              <audio id="voice-player" aria-label="播放试听音频" controls hidden></audio>
+            </div>
+            <div class="voice-actions">
+              <button class="btn primary" id="voice-preview" disabled><svg class="i"><use href="#i-voices"/></svg>生成试听</button>
+              <button class="btn" id="voice-copy" hidden><svg class="i"><use href="#i-copy"/></svg>复制调用名</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -552,7 +674,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   const STORE = "muse2api.adminKey";
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const PAGES = {overview: "总览", accounts: "账号", keys: "API 密钥", requests: "请求记录"};
+  const PAGES = {overview: "总览", accounts: "账号", voices: "声线收藏", keys: "API 密钥", requests: "请求记录"};
   const state = {
     page: "overview", window: "24h", offset: 0, limit: 50,
     accounts: [], keys: [], builtin: [], capabilities: {}, timer: null, modalOpen: false,
@@ -662,6 +784,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   function modal({title, body, actions, wide}) {
     const opener = document.activeElement;
     return new Promise((resolve) => {
+      $("#modal").classList.toggle("voice-modal", state.page === "voices");
       $("#modal-title").textContent = title;
       $("#modal-body").innerHTML = body;
       $("#modal").classList.toggle("wide", !!wide);
@@ -714,7 +837,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
       $("#overlay").addEventListener("mousedown", onBackdrop);
       $("#overlay").hidden = false;
       state.modalOpen = true;
-      const focus = $("#modal-body input:not([readonly])") || box.lastElementChild;
+      const focus = $("#modal-body input:not([readonly])") || (state.page === "voices" ? box.firstElementChild : box.lastElementChild);
       if (focus) focus.focus();
     });
   }
@@ -1462,8 +1585,166 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   $("#req-prev").addEventListener("click", () => { state.offset = Math.max(0, state.offset - state.limit); guarded(loadRequests); });
   $("#req-next").addEventListener("click", () => { state.offset += state.limit; guarded(loadRequests); });
 
+  // ---- voice favorites and audition ----
+  const voiceList = $("#voice-list"), voicePlayer = $("#voice-player");
+  const voiceText = $("#voice-text"), preview = $("#voice-preview"), saveVoice = $("#voice-save");
+  const voiceHint = $("#voice-hint"), voiceCopy = $("#voice-copy");
+  let catalog = [], favorites = {}, selectedId = "", selectedName = "", savedOnly = false;
+  let previewVersion = 0;
+  const voiceColors = ["#3575df", "#078777", "#9452cf", "#c06a29", "#cb487a"];
+  function voiceLabel(id, name) {
+    const i = catalog.findIndex(v => v.voice === id);
+    const item = catalog[i];
+    const title = name ? "@" + name : item?.name || "自定义声线";
+    const subtitle = item ? (name ? item.name : item.alias) : id;
+    return `<span aria-hidden="true" class="voice-mark" style="--voice-color:${voiceColors[i] || "var(--accent)"}">${icon("voices")}</span>
+      <span class="voice-info"><b title="${esc(title)}">${esc(title)}</b><small title="${esc(subtitle)}">${esc(subtitle)}</small></span>`;
+  }
+  function resetPreview() {
+    previewVersion++;
+    preview.disabled = !selectedId;
+    voicePlayer.pause();
+    voicePlayer.hidden = true;
+    voiceHint.classList.remove("error");
+    voiceHint.textContent = "每次生成会使用 Muse 额度";
+    $("#voice-count").textContent = Array.from(voiceText.value).length + " / 4000";
+  }
+  voiceText.addEventListener("input", resetPreview);
+
+  function renderVoices() {
+    $("#voice-all").setAttribute("aria-pressed", String(!savedOnly));
+    $("#voice-favorites").setAttribute("aria-pressed", String(savedOnly));
+    const rows = savedOnly ? Object.entries(favorites) : catalog.map(v => ["", v.voice]);
+    voiceList.innerHTML = rows.map(([name, id]) => {
+      const active = id === selectedId && (!savedOnly || name === selectedName);
+      const saved = Object.values(favorites).includes(id);
+      return `<button class="voice-option" data-id="${esc(id)}" data-name="${esc(name)}" aria-pressed="${active}">
+        ${voiceLabel(id, name)}${active ? icon("check-voice") : saved && !savedOnly ? icon("star-voice") : ""}</button>`;
+    }).join("") || '<div class="voice-empty">在音色库选一条声线，点「收藏」保存。</div>';
+    $("#voice-selected").innerHTML = voiceLabel(selectedId, selectedName);
+    saveVoice.innerHTML = icon("star-voice") + (selectedName ? "已收藏" : "收藏");
+    saveVoice.setAttribute("aria-pressed", String(!!selectedName));
+    saveVoice.setAttribute("aria-label", selectedName ? "取消收藏 @" + selectedName : "收藏当前声线");
+    saveVoice.disabled = !selectedId;
+    voiceCopy.hidden = !selectedName;
+  }
+  function chooseVoice(id, name) {
+    const changed = selectedId !== id;
+    selectedId = id;
+    if (changed) resetPreview();
+    selectedName = name || Object.keys(favorites).find(k => favorites[k] === id) || "";
+    renderVoices();
+  }
+  async function loadVoices() {
+    let data;
+    try { data = await api("/admin/voices"); }
+    catch (err) {
+      if (!catalog.length) voiceList.textContent = "声线加载失败，请刷新重试";
+      throw err;
+    }
+    catalog = data.catalog;
+    favorites = data.favorites;
+    chooseVoice(selectedId || catalog[0].voice, favorites[selectedName] === selectedId ? selectedName : "");
+  }
+  $("#voice-all").onclick = () => { savedOnly = false; renderVoices(); };
+  $("#voice-favorites").onclick = () => { savedOnly = true; renderVoices(); };
+  voiceList.onclick = e => {
+    const button = e.target.closest("[data-id]");
+    if (!button) return;
+    chooseVoice(button.dataset.id, button.dataset.name);
+    voiceList.querySelector('[aria-pressed="true"]')?.focus({preventScroll: true});
+  };
+  voiceList.onkeydown = e => {
+    const step = {ArrowUp: -1, ArrowDown: 1}[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = step > 0 ? e.target.nextElementSibling : e.target.previousElementSibling;
+    next?.focus();
+  };
+
+  async function voiceEntry(title, label, value, action, check) {
+    return modal({title, body: `<label class="f">${label}<input id="voice-entry" type="text" value="${esc(value)}" autocomplete="off"></label>`,
+      actions: [{label: "取消", value: null}, {label: action, primary: true, cls: "primary",
+        collect: () => $("#voice-entry").value.trim(), check}]});
+  }
+  $("#voice-bank-add").onclick = async () => {
+    const id = await voiceEntry("使用其他声线", "Muse 系统声线 ID", "", "选用",
+      v => /^avocado_v2:[a-zA-Z0-9_-]{1,115}$/.test(v) ? "" : "请填写以 avocado_v2: 开头的完整 ID");
+    if (id) chooseVoice(id);
+  };
+  saveVoice.onclick = () => guarded(async () => {
+    const id = selectedId, oldName = selectedName;
+    if (oldName) {
+      if (!await confirmBox("取消收藏", `移除后，使用 @${esc(oldName)} 的配音请求将找不到此声线。`, "移除")) return;
+      await api("/admin/voices/" + encodeURIComponent(oldName), {method: "DELETE"});
+      delete favorites[oldName];
+      toast("已取消收藏");
+    } else {
+      const name = await voiceEntry("收藏声线", "收藏名", catalog.find(v => v.voice === id)?.name || "", "保存", v => {
+        if (!/^[\p{L}\p{N}_-]{1,32}$/u.test(v)) return "请输入 1 到 32 个汉字、字母、数字、下划线或短横线";
+        if (Object.hasOwn(favorites, v)) return "该名称已使用，请换一个";
+      });
+      if (!name) return;
+      await api("/admin/voices", {method: "POST", body: {name, voice: id}});
+      favorites = {...favorites, [name]: id};
+      toast("已收藏 @" + name);
+    }
+    chooseVoice(selectedId);
+  });
+  voiceCopy.onclick = async () => {
+    const text = "@" + selectedName;
+    try { await navigator.clipboard.writeText(text); toast("已复制 " + text); }
+    catch {
+      await modal({title: "复制调用名", body: `<label class="f">选中后复制<input type="text" readonly value="${esc(text)}"></label>`,
+        actions: [{label: "关闭", value: null}]});
+    }
+  };
+  const help = $(".voice-help button");
+  const showHelp = visible => help.setAttribute("aria-expanded", String(visible));
+  help.parentElement.onpointerenter = e => { if (e.pointerType === "mouse") showHelp(true); };
+  help.parentElement.onpointerleave = e => { if (e.pointerType === "mouse" && !help.matches(":focus-visible")) showHelp(false); };
+  help.onclick = e => showHelp(e.pointerType === "mouse" || help.getAttribute("aria-expanded") !== "true");
+  help.onblur = () => showHelp(false);
+  help.onkeydown = e => { if (e.key === "Escape") showHelp(false); };
+
+  preview.onclick = () => guarded(async () => {
+    const input = voiceText.value.trim(), voice = selectedId;
+    if (!input) { voiceText.focus(); return toast("请填写试听文案"); }
+    resetPreview();
+    const version = previewVersion;
+    const current = () => version === previewVersion;
+    preview.disabled = true;
+    voiceHint.textContent = "正在生成试听…";
+    try {
+      const {id} = await api("/v1/audio/speech", {method: "POST",
+        body: {input, voice, language: "zh", async: true}});
+      for (let n = 0; n < 180; n++) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        if (!current()) return;
+        const task = await api("/v1/audio/speech/" + encodeURIComponent(id));
+        if (!current()) return;
+        if (task.status === "succeeded") {
+          voicePlayer.src = task.result.url;
+          voicePlayer.hidden = false;
+          voiceHint.textContent = "";
+          return;
+        }
+        if (task.error || task.status === "cancelled") throw new Error(task.error?.message || "已取消");
+      }
+      throw new Error("等待超时，请查看请求记录");
+    } catch (err) {
+      if (err instanceof AuthError) throw err;
+      if (current()) {
+        voiceHint.classList.add("error");
+        voiceHint.textContent = err.message;
+      }
+    } finally {
+      if (current()) preview.disabled = false;
+    }
+  });
+
   // ---- routing: #page or #requests?key=..&account=.. ----
-  const loaders = {overview: loadOverview, accounts: loadAccountsPage, keys: loadKeys, requests: loadRequests};
+  const loaders = {overview: loadOverview, accounts: loadAccountsPage, voices: loadVoices, keys: loadKeys, requests: loadRequests};
 
   // ---- client guide: dynamic origin + copyable snippets ----
   (function fillClientGuide() {
@@ -1514,6 +1795,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     let {page, params} = parseHash();
     if (!page) page = store.get("muse2api.page") || "overview";
     if (!loaders[page]) page = "overview";
+    if (page !== "voices") voicePlayer.pause();
     state.page = page;
     if (page === "requests" && (params.has("key") || params.has("account"))) {
       state.pendingKey = params.get("key") || "";
@@ -1580,7 +1862,12 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     // Keep the sidebar health indicator fresh on pages that do not fetch status.
     if ((p === "requests" || p === "keys") && n % 3 === 0) guarded(loadAccounts);
   }
-  function stop() { clearInterval(state.timer); state.timer = null; }
+  function stop() {
+    clearInterval(state.timer);
+    state.timer = null;
+    resetPreview();
+    voicePlayer.removeAttribute("src");
+  }
   async function start() {
     stop();
     $("#login").hidden = true;

@@ -66,10 +66,21 @@ class VideoRequest:
 
 
 @dataclass
+class SpeechRequest:
+    text: str
+    voice: str | None = None
+    speakers: dict[str, str] = field(default_factory=dict)
+    language: str | None = None
+    speed: float = 1.0
+    timeout: float = 240.0
+    on_progress: ProgressCallback | None = None
+
+
+@dataclass
 class MediaResult:
     data: bytes
     mime: str
-    kind: Literal["image", "video"]
+    kind: Literal["image", "video", "audio"]
     width: int | None = None
     height: int | None = None
     revised_prompt: str | None = None
@@ -92,6 +103,7 @@ class DriverCapabilities:
     video: bool = False
     renew_session: bool = False
     quota: bool = False
+    speech: bool = False
 
 
 class MuseDriver(ABC):
@@ -117,6 +129,9 @@ class MuseDriver(ABC):
 
     async def generate_video(self, account: Account, req: VideoRequest) -> MediaResult:
         raise FeatureNotImplemented(f"driver '{self.name}' does not support video generation")
+
+    async def generate_speech(self, account: Account, req: SpeechRequest) -> MediaResult:
+        raise FeatureNotImplemented(f"driver '{self.name}' does not support speech generation")
 
     async def renew_session(self, account: Account) -> SessionInfo:
         raise FeatureNotImplemented(f"driver '{self.name}' does not support session renewal")

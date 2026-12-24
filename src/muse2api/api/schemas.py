@@ -3,9 +3,10 @@ validated) so that clients sending newer parameters keep working."""
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class _Lenient(BaseModel):
@@ -57,6 +58,52 @@ class VideoCreateRequest(_Lenient):
     seconds: int | None = Field(default=None, ge=1, le=60)
     image: str | None = Field(default=None, description="First frame as data URL or http(s) URL")
     input_reference: str | None = None
+
+
+class VoiceFavorite(BaseModel):
+    name: str = Field(pattern=r"^[\w-]{1,32}$")
+    voice: str = Field(pattern=r"^avocado_v2:[a-zA-Z0-9_-]{1,115}$")
+
+
+class SpeechCreateRequest(_Lenient):
+    input: str = Field(min_length=1, max_length=4000)
+    model: str | None = None
+    voice: str | None = None
+    speakers: dict[str, str] | None = None
+    language: str | None = Field(default=None, pattern=r"^[a-zA-Z]{2,3}(-[a-zA-Z]{2,4})?$")
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    response_format: Literal["mp3"] = "mp3"
+    async_: bool = Field(default=False, alias="async")
+
+    @model_validator(mode="after")
+    def validate_script(self) -> SpeechCreateRequest:
+        if not self.input.strip():
+            raise ValueError("input must contain text")
+        if self.speakers is not None:
+            if self.voice is not None or len(self.speakers) < 2:
+                raise ValueError("use voice for narration or speakers for two or more roles")
+            if any(not re.fullmatch(r"\w[\w .'-]{0,63}", name) or " --" in name
+                   for name in self.speakers):
+                raise ValueError("invalid speaker name")
+            roles = set()
+            lines = []
+            for line in self.input.splitlines():
+                if not line.strip():
+                    continue
+                parts = re.split("[:：]", line, maxsplit=1)
+                role = parts[0].strip()
+                if len(parts) != 2 or role not in self.speakers or not parts[1].strip():
+                    raise ValueError("each line must be 'declared speaker: text'")
+                roles.add(role)
+                lines.append(f"{role}: {parts[1].strip()}")
+            if roles != self.speakers.keys():
+                raise ValueError("each declared speaker needs a turn")
+            self.input = "\n".join(lines)
+        voices = self.speakers.values() if self.speakers else [self.voice]
+        if any(v is not None and (not re.fullmatch(r"@[\w-]{1,32}|\w[\w .':-]{0,127}", v) or " --" in v)
+               for v in voices):
+            raise ValueError("invalid voice name")
+        return self
 
 
 class AccountCreate(BaseModel):

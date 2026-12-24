@@ -89,7 +89,8 @@ def _wait_status(svc, sid, want, timeout=5.0):
     deadline = time.time() + timeout
     while time.time() < deadline:
         state = svc.login.get(sid)
-        if state and state.status == want:
+        # The capture sets its status before awaiting account persistence and cleanup.
+        if state and state.status == want and svc.login._task.done():
             return state
         time.sleep(0.01)
     pytest.fail(f"login session never reached status {want!r}")

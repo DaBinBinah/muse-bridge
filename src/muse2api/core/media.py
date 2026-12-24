@@ -18,6 +18,7 @@ import httpx
 from ..errors import InvalidRequest, NotFound
 
 _EXT_BY_MIME = {
+    "audio/mpeg": ".mp3",
     "image/png": ".png",
     "image/jpeg": ".jpg",
     "image/webp": ".webp",

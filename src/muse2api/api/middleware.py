@@ -19,7 +19,7 @@ from ..services.request_log import RequestLog, current_record
 # Public media downloads are not API calls worth logging.
 _SKIP_PREFIXES = ("/v1/media/",)
 # Task status polls: logged, but flagged so the UI and stats can leave them out.
-_POLL_RE = re.compile(r"^/v1/(?:images/generations|videos)/([^/]+)$")
+_POLL_RE = re.compile(r"^/v1/(?:images/generations|videos|audio/speech)/([^/]+)$")
 # Error bodies are small JSON; never buffer more than this.
 _MAX_ERROR_BODY = 8192
 _MAX_ERROR_LEN = 300

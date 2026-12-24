@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3478F6?logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/License-MIT-3478F6" alt="License">
-  <img src="https://img.shields.io/badge/version-1.7.2-3478F6" alt="Version">
+  <img src="https://img.shields.io/badge/version-1.8.2-3478F6" alt="Version">
   <img src="https://img.shields.io/badge/API-OpenAI%20Compatible-0F8B72" alt="OpenAI Compatible">
 </p>
 
@@ -187,6 +187,28 @@ MuseBridge 是一个开源技术项目，主要用于 API 接入、请求转发�
 
 ---
 
+### 中文配音
+
+管理员打开 `/dashboard#voices`，从音色库选择声线或输入 Muse 系统声线 ID，填写文案后点「生成试听」。试听会消耗 Muse 额度。点「收藏」取名后，可从「我的收藏」复制调用名。
+
+收藏按名称绑定固定 ID，保存在服务端 `data/voices.json`。同一实例的调用者可用 `"voice":"@小满"` 或 `"speakers":{"甲":"@小满","乙":"@江舟"}` 引用。取消收藏后，引用该名称的请求会报错。音色选择由 Muse 执行，语气和停顿会随台词变化。
+
+`POST /v1/audio/speech` 使用与图片接口相同的 Bearer 密钥，默认直接返回 MP3。单人可使用 `{"model":"muse-tts","input":"早上好。","voice":"Calming Shawl","language":"zh"}`。
+
+多人将每句写在单独一行，用半角或全角冒号分隔角色和台词。角色名与 `speakers` 中的键一一对应。
+
+```json
+{
+  "model": "muse-tts",
+  "language": "zh",
+  "input": "小林：雨停了吗？\n阿远：停了，我们走吧。",
+  "speakers": {"小林": "Calming Shawl", "阿远": "Dramatic Thundercloud"},
+  "async": true
+}
+```
+
+异步调用返回任务 ID。用同一密钥轮询 `GET /v1/audio/speech/{id}`，成功后从 `result.url` 下载。与图片和视频一样，拿到媒体链接的人可以直接下载文件。输入上限 4000 字符，`speed` 为 0.5 到 2 倍。音色和语速由 Muse 根据提示执行。
+
 ## English
 
 ### Introduction
@@ -289,6 +311,12 @@ For a secure deployment:
 - Keep upstream account credentials secure.
 - Follow the applicable terms of service for Muse AI and related services.
 
+### Text to speech
+
+Authenticated `POST /v1/audio/speech` accepts `model: "muse-tts"`, `input` (up to 4,000 characters), optional `voice`, `language` and `speed` (0.5–2). For dialogue, replace `voice` with a `speakers` map of names to voice aliases and use one `Name: line` per turn. The response is MP3. With `"async": true`, poll `GET /v1/audio/speech/{id}` for a media URL. Anyone with that URL can download the file. The mock driver returns silence.
+
+The browser integration uses Muse's chat audio cards. See [musectl's TTS observations](https://github.com/ffroliva/musectl/blob/main/docs/okf/002-muse-tts-parameters.md) for voice and script parameters.
+
 ### Disclaimer
 
 MuseBridge is an open-source technical project intended for API integration, request forwarding, and service management.
@@ -301,6 +329,18 @@ MuseBridge is an open-source technical project intended for API integration, req
 ---
 
 ## 更新日志
+
+**v1.8.2**
+
+- 声线页支持切换音色库和我的收藏、复制调用名及键盘选音。切换声线或编辑文案时清除上一次试听，避免播放过期结果。
+
+**v1.8.1**
+
+- 控制台增加声线试听与收藏，单人和多人配音都能用 `@昵称` 引用收藏的系统声线。
+
+**v1.8.0**
+
+- 新增单人和多人配音，支持同步返回 MP3 和异步获取下载链接。
 
 **v1.7.2（2026-10-25）**
 

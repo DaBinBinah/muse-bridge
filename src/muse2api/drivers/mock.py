@@ -19,6 +19,7 @@ from .base import (
     MediaResult,
     MuseDriver,
     SessionInfo,
+    SpeechRequest,
     VideoRequest,
 )
 
@@ -44,7 +45,7 @@ class MockDriver(MuseDriver):
     requires_account = False
     capabilities = DriverCapabilities(
         chat=True, chat_images=True, image=True, image_edit=True, video=True, renew_session=True,
-        quota=True,
+        quota=True, speech=True,
     )
 
     def __init__(self, delay: float = 0.01) -> None:
@@ -86,6 +87,12 @@ class MockDriver(MuseDriver):
                 req.on_progress(p)
         # Not a playable video; placeholder bytes with the right mime for plumbing tests.
         return MediaResult(data=b"\x00\x00\x00\x18ftypmp42mock", mime="video/mp4", kind="video")
+
+    async def generate_speech(self, account: Account, req: SpeechRequest) -> MediaResult:
+        await asyncio.sleep(self.delay)
+        # Four silent MPEG-1 Layer III frames, 128 kbps at 48 kHz.
+        frame = b"\xff\xfb\x94\xc0" + bytes(380)
+        return MediaResult(data=frame * 4, mime="audio/mpeg", kind="audio")
 
     async def renew_session(self, account: Account) -> SessionInfo:
         return SessionInfo(ok=True, meta={"driver": "mock"})
