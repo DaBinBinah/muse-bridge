@@ -732,8 +732,18 @@ class BrowserDriver(MuseDriver):
                 denied, text_done_at = True, None
                 continue
             if kind == "audio" and st.get("audioCount", 0) > base.get("audioCount", 0):
+                if st.get("generating"):
+                    busy, text_done_at = True, None
+                    elapsed = time.monotonic() - started
+                    if on_progress:
+                        on_progress(min(95, int(elapsed / timeout * 100)))
+                    continue
                 src = await tab.session.evaluate(dom.PLAY_SPEECH, await_promise=True)
                 if src is None:
+                    busy, text_done_at = True, None
+                    elapsed = time.monotonic() - started
+                    if on_progress:
+                        on_progress(min(95, int(elapsed / timeout * 100)))
                     continue  # card is present but the play button is still loading
                 if not src:
                     raise UpstreamTimeout("speech player did not load the audio")
