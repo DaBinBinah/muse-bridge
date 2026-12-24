@@ -718,7 +718,7 @@ class BrowserDriver(MuseDriver):
         grace = self._MEDIA_GRACE.get(kind, 8.0)
         started = time.monotonic()
         text_done_at: float | None = None
-        denied = asked_to_attach = busy = has_new_audio = False
+        denied = asked_to_attach = busy = False
         while True:
             elapsed = time.monotonic() - started
             if elapsed >= timeout and not (busy and elapsed < timeout * self._OVERRUN_FACTOR):
@@ -731,8 +731,7 @@ class BrowserDriver(MuseDriver):
                 await self._deny_approvals(tab)
                 denied, text_done_at = True, None
                 continue
-            has_new_audio = kind == "audio" and st.get("audioCount", 0) > base.get("audioCount", 0)
-            if has_new_audio:
+            if kind == "audio" and st.get("audioCount", 0) > base.get("audioCount", 0):
                 if st.get("generating"):
                     busy, text_done_at = True, None
                     elapsed = time.monotonic() - started
@@ -796,10 +795,6 @@ class BrowserDriver(MuseDriver):
                     raise UpstreamRefused(f"upstream replied with text only: {text[:200]}")
             else:
                 text_done_at = None
-        if has_new_audio:
-            src = await tab.session.evaluate(dom.PLAY_SPEECH, await_promise=True)
-            if src:
-                return {"src": src, "kind": kind}
         if busy:
             log.warning("%s still generating after %.0fs; giving up", kind, elapsed)
         raise UpstreamTimeout(f"{kind} generation timed out")

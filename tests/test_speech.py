@@ -6,6 +6,7 @@ import pytest
 from muse2api.drivers.base import SpeechRequest
 from muse2api.drivers.browser import dom
 from muse2api.drivers.browser.driver import BrowserDriver, _Tab
+from muse2api.errors import UpstreamTimeout
 
 PATH = "/v1/audio/speech"
 
@@ -119,7 +120,7 @@ async def test_speech_play_loading_keeps_busy_during_overrun(settings, monkeypat
     assert play_calls == 3
 
 
-async def test_speech_stuck_generating_uses_overrun_then_falls_back_to_last_card(settings, monkeypatch):
+async def test_speech_stuck_generating_uses_overrun_then_times_out(settings, monkeypatch):
     import muse2api.drivers.browser.driver as mod
 
     driver = BrowserDriver(settings)
@@ -132,7 +133,7 @@ async def test_speech_stuck_generating_uses_overrun_then_falls_back_to_last_card
             return {"audioCount": 2, "generating": True}
         if expr == dom.PLAY_SPEECH:
             play_calls += 1
-            return "blob:fallback-audio"
+            return "blob:intermediate-audio"
         return {}
 
     async def advance_sleep(_):
@@ -144,9 +145,9 @@ async def test_speech_stuck_generating_uses_overrun_then_falls_back_to_last_card
     monkeypatch.setattr(mod.asyncio, "sleep", advance_sleep)
     monkeypatch.setattr(mod.time, "monotonic", lambda: now[0])
 
-    att = await driver._wait_media(tab, {"audioCount": 1}, "audio", 10, None, None)
-    assert att == {"src": "blob:fallback-audio", "kind": "audio"}
-    assert play_calls == 1
+    with pytest.raises(UpstreamTimeout):
+        await driver._wait_media(tab, {"audioCount": 1}, "audio", 10, None, None)
+    assert play_calls == 0
     assert now[0] >= 25.0
 
 
