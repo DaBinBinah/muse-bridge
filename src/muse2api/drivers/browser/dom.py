@@ -62,34 +62,149 @@ CHAT_STATE = f"""(() => {{
       h: m ? (m.videoHeight || m.naturalHeight || 0) : 0,
     }};
   }});
+  const audioCards = [...document.querySelectorAll({q(AUDIO_CARD)})];
+  const lastAudio = audioCards.length ? audioCards[audioCards.length - 1] : null;
+  const lastAudioSig = (() => {{
+    if (!lastAudio) return '';
+    const attrs = [...lastAudio.attributes]
+      .filter(a => a.name !== 'data-testid' && a.name !== 'class' && a.name !== 'style')
+      .map(a => `${{a.name}}=${{a.value}}`)
+      .sort()
+      .join('|');
+    const text = (lastAudio.innerText || lastAudio.textContent || '')
+      .replace(/\\b\\d{{1,2}}:\\d{{2}}(?::\\d{{2}})?\\b/g, '')
+      .trim()
+      .replace(/\\s+/g, ' ')
+      .slice(0, 200);
+    const refs = [...lastAudio.querySelectorAll('a[href],[title]')]
+      .map(n => n.getAttribute('href') || n.getAttribute('title') || '')
+      .filter(Boolean)
+      .join(',');
+    return [attrs, text, refs].join('\\x1f');
+  }})();
+  const audioSources = [...new Set(
+    [...document.querySelectorAll('audio')].map(a => a.currentSrc || a.src || '').filter(Boolean)
+  )];
   const tail = document.body ? document.body.innerText.slice(-600) : '';
   return {{ agentCount: bubbles.length, lastText: last,
-            audioCount: document.querySelectorAll({q(AUDIO_CARD)}).length,
+            audioCount: audioCards.length, lastAudioSig, audioSources,
             generating: !!document.querySelector({q(STOP_BUTTON)}),
             approval: !!document.querySelector({q(APPROVAL_CARD)}),
             attachments: atts, tail }};
 }})()"""
 
 
-# Muse loads the file into a shared player only when the card starts playback.
-PLAY_SPEECH = f"""(async () => {{
+# Muse loads the file into a shared player when the card starts playback, or may
+# preload / auto-play it before we click. Scope strictly to the target card or
+# the player it triggers so unrelated / older cards are neither returned nor paused.
+def play_speech(base_sources: list[str] | None = None) -> str:
+    """Return a script that extracts the newly generated speech blob: URL."""
+    base_json = json.dumps(list(base_sources or []))
+    return f"""(async () => {{
+  const baseSources = new Set({base_json});
   const card = [...document.querySelectorAll({q(AUDIO_CARD)})].at(-1);
-  const play = card?.querySelector('button[aria-label="Play"]');
-  if (!play || play.disabled) return null;
-  const sources = new Set([...document.querySelectorAll('audio')].map(a => a.currentSrc || a.src));
-  play.click();
-  for (let n = 0; n < 150; n++) {{
-    await new Promise(resolve => setTimeout(resolve, 100));
-    for (const audio of document.querySelectorAll('audio')) {{
-      const src = audio.currentSrc || audio.src;
-      if (src.startsWith('blob:') && !sources.has(src)) {{
+  if (!card) return null;
+  const getSrc = (a) => a.currentSrc || a.src || '';
+  const cardAudios = () => [...card.querySelectorAll('audio')];
+  const sharedAudios = () => [...document.querySelectorAll('audio')]
+    .filter(a => !a.closest({q(AUDIO_CARD)}));
+
+  for (const audio of cardAudios()) {{
+    const src = getSrc(audio);
+    if (src.startsWith('blob:') && !baseSources.has(src)) {{
+      audio.pause();
+      return src;
+    }}
+  }}
+
+  const play = card.querySelector('button[aria-label="Play"]');
+  const pause = card.querySelector('button[aria-label="Pause"]');
+  if (!pause && (!play || play.disabled)) return null;
+
+  const findActiveForPause = (allowBase) => {{
+    for (const audio of cardAudios()) {{
+      const src = getSrc(audio);
+      if (src.startsWith('blob:') && (allowBase || !baseSources.has(src))) {{
         audio.pause();
         return src;
+      }}
+    }}
+    for (const audio of sharedAudios()) {{
+      const src = getSrc(audio);
+      if (!src.startsWith('blob:')) continue;
+      if (!allowBase && baseSources.has(src)) continue;
+      if (!audio.paused) {{
+        audio.pause();
+        return src;
+      }}
+    }}
+    return '';
+  }};
+
+  if (pause) {{
+    const immediate = findActiveForPause(false);
+    if (immediate) return immediate;
+  }}
+
+  const candidates = () => [...cardAudios(), ...sharedAudios()];
+  const snapshot = new Map(
+    candidates().map(a => [a, {{ src: getSrc(a), time: a.currentTime || 0, paused: a.paused }}])
+  );
+  const preClickSources = new Set(
+    [...snapshot.values()].map(s => s.src).filter(Boolean)
+  );
+
+  if (!pause && play) play.click();
+  for (let n = 0; n < 150; n++) {{
+    await new Promise(resolve => setTimeout(resolve, 100));
+    for (const audio of cardAudios()) {{
+      const src = getSrc(audio);
+      if (!src.startsWith('blob:')) continue;
+      const prev = snapshot.get(audio);
+      if (!baseSources.has(src) || !prev || prev.src !== src) {{
+        audio.pause();
+        return src;
+      }}
+    }}
+    for (const audio of sharedAudios()) {{
+      const src = getSrc(audio);
+      if (!src.startsWith('blob:')) continue;
+      const prev = snapshot.get(audio);
+      if (!preClickSources.has(src) || (prev && prev.src !== src)) {{
+        audio.pause();
+        return src;
+      }}
+    }}
+    if (pause) {{
+      const active = findActiveForPause(false);
+      if (active) return active;
+    }}
+    if (n >= 3) {{
+      if (pause) {{
+        const cached = findActiveForPause(true);
+        if (cached) return cached;
+      }}
+      for (const audio of candidates()) {{
+        const src = getSrc(audio);
+        if (!src.startsWith('blob:')) continue;
+        const prev = snapshot.get(audio);
+        const curTime = audio.currentTime || 0;
+        const triggered = !prev
+          ? !audio.paused
+          : (prev.paused && (!audio.paused || curTime !== prev.time))
+            || (!prev.paused && curTime < prev.time);
+        if (triggered) {{
+          audio.pause();
+          return src;
+        }}
       }}
     }}
   }}
   return '';
 }})()"""
+
+
+PLAY_SPEECH = play_speech()
 
 
 # Click "Deny" on every pending approval card; the agent then carries on without
